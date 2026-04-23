@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منظم المهام اليومي</title>
+    <!-- استدعاء مكتبة Tailwind CSS للتصميم -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- استدعاء خط تجوال العربي -->
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <!-- استدعاء أيقونات FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#3b82f6', // أزرق احترافي
+                        secondary: '#eff6ff', // خلفية زرقاء فاتحة
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Tajawal', sans-serif; }
+        /* تأثير النبض لزر التنبيه */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.8); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .alarm-ringing {
+            animation: pulse-ring 2s infinite;
+        }
+        /* إخفاء شريط التمرير */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-secondary text-gray-800 min-h-screen py-8 px-4 flex justify-center">
+
+    <!-- الحاوية الرئيسية -->
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col h-[85vh]">
+        
+        <!-- الترويسة -->
+        <div class="bg-gradient-to-r from-blue-600 to-blue-400 text-white p-6 text-center shadow-md z-10 relative">
+            <button onclick="getAdvice()" class="absolute top-4 left-4 bg-white/20 hover:bg-white/30 p-2 rounded-lg transition-colors text-sm backdrop-blur-sm flex items-center gap-1" title="نصيحة إنتاجية من الذكاء الاصطناعي">
+                ✨ تحليل الجدول
+            </button>
+            <h1 class="text-2xl font-bold mb-2"><i class="fa-solid fa-calendar-check ml-2"></i>منظم مهامي اليومية</h1>
+            <p class="text-blue-100 text-sm">نظم وقتك، ضاعف إنتاجيتك</p>
+            
+            <!-- الساعة الحالية -->
+            <div id="liveClock" class="mt-4 text-3xl font-bold tracking-wider bg-white/20 inline-block px-4 py-2 rounded-lg backdrop-blur-sm">
+                00:00
+            </div>
+        </div>
+
+        <!-- منطقة إدخال المهام -->
+        <div class="p-6 bg-gray-50 border-b border-gray-100">
+            <form id="taskForm" class="flex flex-col gap-4">
+                <div class="relative">
+                    <div class="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-gray-400">
+                        <i class="fa-solid fa-list-check"></i>
+                    </div>
+                    <input type="text" id="taskInput" placeholder="ماذا تريد أن تنجز اليوم؟" required
+                        class="w-full pl-3 pr-10 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all shadow-sm">
+                </div>
+                
+                <div class="flex gap-3">
+                    <div class="relative flex-1">
+                        <input type="time" id="timeInput" required
+                            class="w-full px-3 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all shadow-sm text-gray-700 font-sans text-center">
+                    </div>
+                    <button type="button" onclick="breakdownTask()" title="تفكيك المهمة باستخدام الذكاء الاصطناعي"
+                        class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-3 rounded-lg font-bold transition-colors shadow-md hover:shadow-lg flex items-center justify-center gap-2">
+                        ✨ تفكيك
+                    </button>
+                    <button type="submit" 
+                        class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-bold transition-colors shadow-md hover:shadow-lg flex items-center gap-2">
+                        <i class="fa-solid fa-plus"></i> إضافة
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- قائمة المهام -->
+        <div class="flex-1 overflow-y-auto p-6 bg-white" id="tasksContainer">
+            <ul id="taskList" class="space-y-3">
+                <!-- يتم حقن المهام هنا بواسطة JavaScript -->
+            </ul>
+            
+            <!-- رسالة عند عدم وجود مهام -->
+            <div id="emptyState" class="hidden flex-col items-center justify-center h-full text-gray-400 opacity-70 mt-10">
+                <i class="fa-solid fa-mug-hot text-6xl mb-4 text-gray-300"></i>
+                <p class="text-lg font-medium">جدولك فارغ حالياً</p>
+                <p class="text-sm">أضف بعض المهام لتبدأ يومك!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة التنبيه المنبثقة (مخفية افتراضياً) -->
+    <div id="alarmModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex justify-center items-center opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl transform scale-95 transition-transform duration-300" id="alarmContent">
+            <div class="w-24 h-24 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6 alarm-ringing">
+                <i class="fa-solid fa-bell text-5xl text-red-500 animate-bounce"></i>
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 mb-2">حان وقت المهمة!</h2>
+            <p id="alarmTaskName" class="text-lg text-blue-600 font-bold mb-8 py-3 bg-blue-50 rounded-lg border border-blue-100"></p>
+            <button id="stopAlarmBtn" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition-colors text-lg">
+                <i class="fa-solid fa-circle-stop ml-2"></i> إيقاف التنبيه
+            </button>
+        </div>
+    </div>
+
+    <!-- نافذة التحميل للذكاء الاصطناعي -->
+    <div id="aiLoadingModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex justify-center items-center opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl">
+            <i class="fa-solid fa-wand-magic-sparkles text-5xl text-purple-500 animate-pulse mb-4"></i>
+            <h2 class="text-xl font-bold text-gray-800 mb-2">الذكاء الاصطناعي يفكر...</h2>
+            <p class="text-gray-500 text-sm">جاري معالجة طلبك، لحظات من فضلك.</p>
+        </div>
+    </div>
+
+    <!-- نافذة رسائل/نصائح الذكاء الاصطناعي -->
+    <div id="aiTipModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex justify-center items-center opacity-0 transition-opacity duration-300">
+        <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl relative transform transition-transform duration-300 scale-95" id="aiTipContentContainer">
+            <button onclick="closeAiTip()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 transition-colors"><i class="fa-solid fa-xmark text-xl"></i></button>
+            <i class="fa-solid fa-lightbulb text-5xl text-yellow-500 mb-4 animate-bounce"></i>
+            <h2 class="text-xl font-bold text-gray-800 mb-4">المساعد الذكي ✨</h2>
+            <p id="aiTipContent" class="text-gray-600 leading-relaxed font-medium"></p>
+            <button onclick="closeAiTip()" class="mt-6 w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded-lg transition-colors">
+                حسناً
+            </button>
+        </div>
+    </div>
+
+    <!-- ملف الصوت للمنبه -->
+    <audio id="alarmSound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" preload="auto" loop></audio>
+
+    <script>
+        // --- تهيئة المتغيرات وعناصر الواجهة ---
+        const taskForm = document.getElementById('taskForm');
+        const taskInput = document.getElementById('taskInput');
+        const timeInput = document.getElementById('timeInput');
+        const taskList = document.getElementById('taskList');
+        const emptyState = document.getElementById('emptyState');
+        const liveClock = document.getElementById('liveClock');
+        
+        // عناصر التنبيه
+        const alarmModal = document.getElementById('alarmModal');
+        const alarmContent = document.getElementById('alarmContent');
+        const alarmTaskName = document.getElementById('alarmTaskName');
+        const stopAlarmBtn = document.getElementById('stopAlarmBtn');
+        const alarmSound = document.getElementById('alarmSound');
+
+        // استرجاع المهام من الذاكرة المحلية أو إنشاء مصفوفة فارغة
+        let tasks = JSON.parse(localStorage.getItem('smartTasks')) || [];
+
+        // --- تحديث الساعة الحية في الترويسة ---
+        function updateClock() {
+            const now = new Date();
+            const timeString = now.toLocaleTimeString('ar-EG', { hour12: false, hour: '2-digit', minute: '2-digit' });
+            liveClock.textContent = timeString;
+        }
+        setInterval(updateClock, 1000);
+        updateClock(); // تشغيل فوري
+
+        // --- رسم المهام على الشاشة ---
+        function renderTasks() {
+            taskList.innerHTML = ''; // تفريغ القائمة
+            
+            // ترتيب المهام حسب الوقت
+            tasks.sort((a, b) => a.time.localeCompare(b.time));
+
+            if (tasks.length === 0) {
+                emptyState.classList.remove('hidden');
+                emptyState.classList.add('flex');
+            } else {
+                emptyState.classList.add('hidden');
+                emptyState.classList.remove('flex');
+
+                tasks.forEach(task => {
+                    const li = document.createElement('li');
+                    
+                    // تغيير لون الخلفية إذا كان التنبيه قد انطلق لتوضيح أنها منتهية أو فائتة
+                    const bgClass = task.alerted ? 'bg-gray-100 border-gray-200' : 'bg-white border-blue-100 shadow-sm hover:shadow-md';
+                    const textClass = task.alerted ? 'text-gray-400 line-through' : 'text-gray-800 font-medium';
+                    const iconClass = task.alerted ? 'text-gray-400' : 'text-blue-500';
+                    
+                    li.className = `flex justify-between items-center p-4 rounded-xl border ${bgClass} transition-all`;
+                    
+                    li.innerHTML = `
+                        <div class="flex items-center gap-3 overflow-hidden">
+                            <div class="bg-blue-50 p-2 rounded-lg ${iconClass}">
+                                <i class="fa-regular fa-clock"></i>
+                            </div>
+                            <div class="flex flex-col">
+                                <span class="${textClass} truncate max-w-[200px] sm:max-w-xs" title="${task.text}">${task.text}</span>
+                                <span class="text-xs ${task.alerted ? 'text-gray-400' : 'text-blue-600 font-bold'}">${task.time}</span>
+                            </div>
+                        </div>
+                        <div class="flex gap-2">
+                            ${!task.alerted ? `
+                            <button onclick="markAsDone('${task.id}')" class="text-green-500 hover:text-green-600 bg-green-50 hover:bg-green-100 p-2 rounded-lg transition-colors" title="تحديد كمنجزة">
+                                <i class="fa-solid fa-check"></i>
+                            </button>` : ''}
+                            <button onclick="deleteTask('${task.id}')" class="text-red-400 hover:text-red-600 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors" title="حذف المهمة">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    `;
+                    taskList.appendChild(li);
+                });
+            }
+        }
+
+        // --- إضافة مهمة جديدة ---
+        taskForm.addEventListener('submit', function(e) {
+            e.preventDefault(); // منع إعادة تحميل الصفحة
+            
+            const text = taskInput.value.trim();
+            const time = timeInput.value;
+
+            if (text && time) {
+                const newTask = {
+                    id: Date.now().toString(), // معرّف فريد
+                    text: text,
+                    time: time,
+                    alerted: false
+                };
+
+                tasks.push(newTask);
+                saveTasks();
+                renderTasks();
+                
+                taskInput.value = ''; // تفريغ حقل النص فقط للحفاظ على الوقت للسرعة أحياناً
+                taskInput.focus();
+            }
+        });
+
+        // --- حذف مهمة ---
+        window.deleteTask = function(id) {
+            tasks = tasks.filter(task => task.id !== id);
+            saveTasks();
+            renderTasks();
+        };
+
+        // --- تحديد كمهمة منجزة (يوقف التنبيه الخاص بها مسبقاً) ---
+        window.markAsDone = function(id) {
+            const task = tasks.find(t => t.id === id);
+            if (task) {
+                task.alerted = true; // نعتبرها منتهية كي لا يرن المنبه
+                saveTasks();
+                renderTasks();
+            }
+        };
+
+        // --- حفظ البيانات في الذاكرة المحلية ---
+        function saveTasks() {
+            localStorage.setItem('smartTasks', JSON.stringify(tasks));
+        }
+
+        // --- نظام التنبيه المستمر ---
+        function checkAlarms() {
+            const now = new Date();
+            const currentTime = now.getHours().toString().padStart(2, '0') + ":" + 
+                                now.getMinutes().toString().padStart(2, '0');
+
+            tasks.forEach(task => {
+                // إذا حان الوقت ولم يتم التنبيه من قبل
+                if (task.time === currentTime && !task.alerted) {
+                    triggerAlarm(task);
+                }
+            });
+        }
+
+        // --- إطلاق التنبيه ---
+        function triggerAlarm(task) {
+            task.alerted = true; // تحديث الحالة فوراً لمنع التكرار
+            saveTasks();
+            renderTasks();
+
+            // إعداد النافذة المنبثقة
+            alarmTaskName.textContent = task.text;
+            alarmModal.classList.remove('hidden');
+            
+            // تأثيرات الحركة للظهور
+            setTimeout(() => {
+                alarmModal.classList.remove('opacity-0');
+                alarmContent.classList.remove('scale-95');
+                alarmContent.classList.add('scale-100');
+            }, 10);
+
+            // تشغيل الصوت
+            alarmSound.play().catch(e => console.log("تتطلب المتصفحات تفاعلاً مسبقاً لتشغيل الصوت."));
+        }
+
+        // --- إيقاف التنبيه ---
+        stopAlarmBtn.addEventListener('click', function() {
+            // إيقاف الصوت
+            alarmSound.pause();
+            alarmSound.currentTime = 0;
+
+            // إخفاء النافذة بتأثير حركي
+            alarmModal.classList.add('opacity-0');
+            alarmContent.classList.remove('scale-100');
+            alarmContent.classList.add('scale-95');
+            
+            setTimeout(() => {
+                alarmModal.classList.add('hidden');
+            }, 300);
+        });
+
+        // تشغيل فحص المنبه كل 5 ثوانٍ لضمان الدقة
+        setInterval(checkAlarms, 5000);
+
+        // --- تكامل واجهة برمجة تطبيقات Gemini (Gemini API) ---
+        const apiKey = ""; // سيتم توفير المفتاح من بيئة التشغيل
+        
+        // دالة الاتصال بالـ API مع تكرار المحاولة في حال الخطأ (Exponential Backoff)
+        async function fetchWithRetry(url, options, retries = 5) {
+            const delays = [1000, 2000, 4000, 8000, 16000];
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                    return await response.json();
+                } catch (error) {
+                    if (i === retries - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, delays[i]));
+                }
+            }
+        }
+
+        // إظهار وإخفاء نافذة التحميل
+        function toggleLoading(show) {
+            const modal = document.getElementById('aiLoadingModal');
+            if (show) {
+                modal.classList.remove('hidden');
+                setTimeout(() => modal.classList.remove('opacity-0'), 10);
+            } else {
+                modal.classList.add('opacity-0');
+                setTimeout(() => modal.classList.add('hidden'), 300);
+            }
+        }
+
+        // 1. ميزة تفكيك المهام الذكية
+        async function breakdownTask() {
+            const mainTask = taskInput.value.trim();
+            if (!mainTask) {
+                showAiTip("يرجى كتابة المهمة الكبيرة في حقل الإدخال أولاً ليقوم الذكاء الاصطناعي بتفكيكها!");
+                return;
+            }
+
+            toggleLoading(true);
+            const now = new Date();
+            const currentTimeStr = now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+            
+            const prompt = `أنا أستخدم تطبيق منظم مهام يومي. لدي مهمة كبيرة وهي: "${mainTask}". 
+                            أريدك أن تفكك هذه المهمة إلى 3 إلى 5 مهام فرعية صغيرة، منطقية وقابلة للتنفيذ السريع.
+                            افترض أن الوقت الحالي هو ${currentTimeStr}. وزع المهام الفرعية على أوقات متتالية منطقية تبدأ من بعد الوقت الحالي بقليل.
+                            أرجع النتيجة حصراً بصيغة JSON كالتالي: مصفوفة كائنات (Array of Objects) كل كائن يحتوي على:
+                            - "text": اسم المهمة الفرعية (نص عربي).
+                            - "time": الوقت المقترح بصيغة HH:MM (بنظام 24 ساعة).`;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                text: { type: "STRING" },
+                                time: { type: "STRING" }
+                            }
+                        }
+                    }
+                }
+            };
+
+            try {
+                const data = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (responseText) {
+                    const subTasks = JSON.parse(responseText);
+                    subTasks.forEach(st => {
+                        // إضافة المهام الفرعية لجدول المستخدم
+                        tasks.push({
+                            id: Date.now().toString() + Math.random().toString(36).substring(7),
+                            text: "✨ " + st.text,
+                            time: st.time,
+                            alerted: false
+                        });
+                    });
+                    saveTasks();
+                    renderTasks();
+                    taskInput.value = ''; // تفريغ الحقل
+                    showAiTip("تم التفكيك! أضفنا المهام الفرعية إلى جدولك مع أوقات مقترحة.");
+                }
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                showAiTip("عذراً، حدث خطأ أثناء الاتصال بالمساعد الذكي. يرجى المحاولة لاحقاً.");
+            } finally {
+                toggleLoading(false);
+            }
+        }
+
+        // 2. ميزة تحليل ونصح الجدول اليومي
+        async function getAdvice() {
+            if (tasks.length === 0) {
+                showAiTip("جدولك فارغ حالياً! أضف بعض المهام أولاً لأتمكن من تحليلها وإعطائك نصيحة مخصصة.");
+                return;
+            }
+
+            toggleLoading(true);
+            const tasksText = tasks.map(t => `- ${t.text} (الساعة ${t.time})`).join('\n');
+            const prompt = `أنت خبير إنتاجية وإدارة وقت. هذه هي مهامي لليوم:
+                            ${tasksText}
+                            بناءً على هذا الجدول (كثافة المهام، أوقاتها، ونوعها)، أعطني نصيحة واحدة قصيرة جداً (سطرين كحد أقصى) ومحفزة باللغة العربية لتحسين إنتاجيتي اليوم أو تنبيهي لشيء في جدولي.`;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }]
+            };
+
+            try {
+                const data = await fetchWithRetry(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                
+                const responseText = data.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (responseText) {
+                    showAiTip(responseText);
+                }
+            } catch (error) {
+                console.error("Gemini API Error:", error);
+                showAiTip("عذراً، حدث خطأ أثناء جلب النصيحة. تأكد من اتصالك بالإنترنت.");
+            } finally {
+                toggleLoading(false);
+            }
+        }
+
+        // دوال نافذة المساعد الذكي
+        function showAiTip(message) {
+            const modal = document.getElementById('aiTipModal');
+            const container = document.getElementById('aiTipContentContainer');
+            document.getElementById('aiTipContent').textContent = message;
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                container.classList.remove('scale-95');
+                container.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeAiTip() {
+            const modal = document.getElementById('aiTipModal');
+            const container = document.getElementById('aiTipContentContainer');
+            modal.classList.add('opacity-0');
+            container.classList.remove('scale-100');
+            container.classList.add('scale-95');
+            setTimeout(() => modal.classList.add('hidden'), 300);
+        }
+
+        // العرض الأولي عند فتح الصفحة
+        renderTasks();
+
+    </script>
+</body>
+</html>
